@@ -1,0 +1,29 @@
+# Verifies the flake evaluates and stays formatted.
+# Builds/switching happens on the Mac itself via `make deploy`.
+name: check
+
+on: [push, pull_request]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Evaluate flake
+        run: nix flake check --accept-flake-config
+
+      # `nix flake check` is shallow for darwinConfigurations and misses
+      # module errors, so deep-evaluate every host's toplevel as well.
+      - name: Evaluate system configurations
+        run: |
+          hosts=$(nix eval --json .#darwinConfigurations --apply 'builtins.attrNames')
+          echo "$hosts" | jq -r '.[]' | while read -r host; do
+            echo "Evaluating $host ..."
+            nix eval ".#darwinConfigurations.$host.system.drvPath"
+          done
+
+      - name: Check formatting
+        run: nix fmt -- --check

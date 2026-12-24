@@ -1,55 +1,67 @@
-{ pkgs, ...}: {
-
+{pkgs, ...}:
+##############################################################################
+# Applications and packages
+#
+# Use this module for software installed system-wide.
+# A practical macOS split is:
+# - Nix packages for CLI tools and reproducible software
+# - Homebrew for GUI apps and macOS-native tooling when needed
+##############################################################################
+{
   ##########################################################################
+  # System packages from nixpkgs
   #
-  #  Install all apps and packages here.
-  #
-  #  NOTE: Your can find all available options in:
-  #    https://daiderd.com/nix-darwin/manual/index.html
-  #
-  # TODO Fell free to modify this file to fit your needs.
-  #
+  # These packages are installed declaratively, are available system-wide,
+  # and participate in rollbacks.
   ##########################################################################
-
-  # Install packages from nix's official package repository.
-  #
-  # The packages installed here are available to all users, and are reproducible across machines, and are rollbackable.
-  # But on macOS, it's less stable than homebrew.
-  #
-  # Related Discussion: https://discourse.nixos.org/t/darwin-again/29331
   environment.systemPackages = with pkgs; [
+    # Core CLI tools
     git
-    dockutil # A nix module that arranges the macOS dock
     htop
-  ]; #END systemPackages
+    nano
 
-  # TODO To make this work, homebrew need to be installed manually, see https://brew.sh
+    # Nix helper tools
+    nh # flake-aware Nix helper (nh clean, nh switch, ...)
+    nix-output-monitor # progress-rich build output (`nom build`)
+  ];
+
+  ##########################################################################
+  # Homebrew packages
   #
-  # The apps installed by homebrew are not managed by nix, and not reproducible!
-  # But on macOS, homebrew has a much larger selection of apps than nixpkgs, especially for GUI apps!
+  # Homebrew is often still useful on macOS, especially for GUI apps that are
+  # better supported there than in nixpkgs.
+  #
+  # Note:
+  # Homebrew itself must be installed and supported by your nix-darwin setup.
+  ##########################################################################
   homebrew = {
     enable = true;
 
+    ########################################################################
+    # Actions performed during activation.
+    ########################################################################
     onActivation = {
       autoUpdate = true;
-      # 'zap': uninstalls all formulae(and related files) not listed here.
-      #cleanup = "zap";
-    }; #END onActivation
 
+      # Uncomment to remove formulae/casks not declared in this config.
+      # Be careful: `zap` is aggressive and may also delete related files.
+      # cleanup = "zap";
+    };
+
+    ########################################################################
+    # Default cask installation arguments.
+    ########################################################################
     caskArgs = {
-      appdir = "~/Applications";
-      #require_sha = true;
-    }; #END caskArgs
+      appdir = "/Applications";
+    };
 
-    # `brew install`
-    # TODO Feel free to add your favorite apps here.
-    brews = [
-      # "curl" 
-    ];
-    # END brews
-
-    # `brew install --cask`
-    # TODO Feel free to add your favorite apps here.
+    ########################################################################
+    # GUI applications installed through Homebrew Cask
+    # (`brew install --cask`).
+    #
+    # Shared across hosts. Work-only apps live in hosts/TB50141.nix; the
+    # lists from both modules are concatenated during evaluation.
+    ########################################################################
     casks = [
       "1password"
       "firefox"
@@ -57,10 +69,10 @@
       "maccy"
       "obsidian"
       "puremac"
-      "slack"
-      "spotify"
       "visual-studio-code"
       "whatsapp"
-    ]; #END casks
-  }; #END homebrew
-} #END
+      "openlogi"
+      "pangolin"
+    ];
+  };
+}
