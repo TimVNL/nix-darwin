@@ -81,3 +81,7 @@ nix eval --raw .#darwinConfigurations.TB50141.system.drvPath
   (`system.activationScripts.extraUserActivation` etc.) are removed in
   current nix-darwin — custom scripts must `chown` created files to the
   primary user themselves.
+- Modifying app bundles in `/Applications` is protected by macOS *App
+  Management* (TCC) — even `sudo` gets `Operation not permitted`. For
+  root-owned strays: `sudo rm -rf` the copy, then reinstall via brew as the
+  user.

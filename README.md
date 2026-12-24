@@ -43,6 +43,8 @@ Read the files to understand what gets deployed. If you're new to Nix and flakes
 | `make update`  | Update flake inputs (nixpkgs, nix-darwin) to the latest rev  |
 | `make rollback`| Roll back to the previous system generation                  |
 | `nix fmt`      | Format all Nix files (alejandra)                             |
+| `nh clean user`| Nix garbage collection (also runs weekly automatically)      |
+| `cat /run/current-system/darwin-version.json` | Show exactly which config/nixpkgs/darwin revisions are deployed |
 
 If a deploy misbehaves, use `make rollback`, or inspect older generations with
 `sudo /run/current-system/sw/bin/darwin-rebuild --list-generations`.
@@ -93,6 +95,17 @@ architecture). Host-specific overrides live in `hosts/<hostname>.nix`, which
 is imported after the shared modules — so adding a machine means one inventory
 entry plus one file.
 
+### Onboarding checklist for a new Mac
+
+1. Add an entry to the `hosts` inventory in `flake.nix` (`username`,
+   `fullName`, `system`).
+2. Create `hosts/<hostname>.nix` with host-specific apps and overrides (see
+   `hosts/TB50141.nix` for the pattern).
+3. From the new machine: `make deploy HOST=<hostname>`.
+
+Work-only apps belong in the machine's host file; apps every machine should
+have go in `modules/apps.nix` — the lists from both are concatenated.
+
 ---
 
 ## 🏢 Company-managed Machine
@@ -103,6 +116,35 @@ policy:
 
 - **Application firewall** — managed by IT; do not add `networking.applicationFirewall`
 - **macOS updates** — managed by IT; do not add `SoftwareUpdate` automation
+
+---
+
+## 📦 Application Inventory
+
+- **Shared by all machines** → `modules/apps.nix` (browsers, Maccy, Obsidian, …)
+- **Work-only** → `hosts/TB50141.nix` (Slack, Zoom, Viscosity, OneDrive,
+  Jabra Direct, OpenCode — `opencode` comes from the `anomalyco/tap` tap)
+- **Deliberately undeclared**: IT/MDM-managed software (see above) and apps
+  without casks (CloudTalk Phone; Amphetamine — App Store only)
+- All brew casks install to `/Applications` (`caskArgs.appdir`)
+
+---
+
+## 🩺 Troubleshooting
+
+- **`brew` fails with `Operation not permitted` on an app in
+  `/Applications`:** macOS *App Management* (TCC) blocks modifying bundles
+  installed by another context (e.g. a `.pkg` installer runs as root). Fix:
+  quit the app, `sudo rm -rf /Applications/<App>.app`, then reinstall with
+  `brew install --cask --appdir=/Applications <cask>`. If it recurs, grant
+  your terminal *App Management* under System Settings → Privacy & Security.
+- **A deploy fails during `brew bundle`:** the system itself is usually
+  already active — check with
+  `cat /run/current-system/darwin-version.json`. Finish the brew part by
+  hand with `brew bundle install` (Brewfile path appears in the activation
+  output), then re-run `make deploy` to confirm everything is green.
+- **Anything else unexpected:** `make rollback` returns you to the previous
+  generation instantly.
 
 ---
 
